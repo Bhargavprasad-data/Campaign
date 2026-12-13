@@ -1,0 +1,15 @@
+# Campaign Decision Workbench & Orchestrator Plan
+
+## Current Status
+- **Dataset Loaded:** `marketing_requests.csv` (500 scored requests, 30 campaigns, 3 objectives: `cost_per_outcome`, `net_value`, `max_confirmed_outcomes`).
+- **Companion Evidence Tables:** Currently absent from workspace (`case_scopes`, `delivery_report`, `outcome_reports`, `secondary_reports`, `video_segment_metrics`, `ads`, `campaign_brief`, `ab_tests`, `ad_limits`, `scope_caps`, media assets).
+- **Truthfulness / Safe-Plan Policy:** Because supporting delivery/scope/ad evidence tables are not yet attached, deterministic safe-plan mode leaves unsupported rollout budget unallocated (`unallocated_budget_usd = budget_usd`), marks pending/undefined decision metrics as `null`, cites exact `marketing_requests.csv` / inline rule sources, and states explicitly which missing evidence would unlock funding. If companion SQLite/CSV evidence tables are attached via the Evidence Panel or `dataset/`, the SQLite evidence layer and calculators evaluate them automatically.
+
+## Architecture
+1. **Parser (`code/backend/parser.py`)**: Deterministic rule/entity extractor (+ optional LLM parser via `providers.py`) extracting reasoning group, inline versioned shared caps (`effective_on <= as_of`), signed per-ad contribution terms, block booking / fixed-bundle options, minimum outcome gates, test slot media & setup costs, review deadlines, audit rate definitions, compliance cues, `ad_id`s, `delivery_id`s, and markets.
+2. **Evidence Layer (`code/backend/evidence.py`)**: Read-only SQLite query layer scoping queries to `case_id` and `as_of`, tracking missing vs loaded companion tables, and supporting live dataset attachment.
+3. **Calculators (`code/backend/calculators.py`)**: Zero-LLM arithmetic for `cost_per_outcome`, `net_value`, `max_confirmed_outcomes`, floor-projected block bookings, fixed-bundle combinatorial checks (per-market + combined secondary limits), test cost checks against unallocated balance, and safe fallback plans.
+4. **Gemini AI Layer (`code/backend/providers.py`)**: Google Gemini (`google-genai`) abstraction reading `GEMINI_API_KEY` / `GOOGLE_API_KEY` from environment variables (or local gitignored `.env`), with retries, timeouts, disk caching, token/latency/cost ledger, spending limit guard, and graceful offline fallback.
+5. **Pipeline & Schema Validator (`code/backend/pipeline.py`)**: Generates the exact 500-row `output.csv` (UTF-8, LF, compact single-line JSON arrays, 8 columns in contract order) and per-case execution traces.
+6. **Independent Evaluator (`code/evaluation/evaluator.py`)**: Verifies schema, invariants, `as_of` rule supersession, missing-evidence enforcement, and runs planted-error self-tests; writes `evaluation/evaluation.md` and `evaluation/usage_report.md`.
+7. **API Server & React UI (`code/backend/server.py`, `frontend/`)**: Full-stack interactive React + Python workbench for exploring all 500 requests, inspecting parsed rules and SQL readiness, running/exporting the pipeline, running the evaluator, and configuring AI providers/spend caps.

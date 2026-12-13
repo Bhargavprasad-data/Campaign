@@ -1,0 +1,3 @@
+# Core backend & server run on Python 3.13 stdlib + pandas (no external web framework required).
+pandas>=2.2.0
+google-genai>=1.0.0

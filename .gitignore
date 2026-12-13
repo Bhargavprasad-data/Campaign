@@ -1,0 +1,15 @@
+.env
+.env.*
+cache/
+backup_*/
+samples_run.csv
+log.txt
+*.zip
+__pycache__/
+*.pyc
+.pytest_cache/
+frontend/node_modules/
+frontend/dist/
+/evaluation/
+/output.csv
+dataset/output.csv
